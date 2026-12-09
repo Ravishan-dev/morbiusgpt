@@ -1,3 +1,4 @@
+import { error, log } from "console";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod.mjs";
@@ -7,6 +8,8 @@ const client = new OpenAI({
   baseURL: "https://openrouter.ai/api/v1",
   apiKey: process.env.OPENROUTER_API_KEY,
 });
+
+console.log(process.env.OPENROUTER_API_KEY);
 
 const RagAnswerSchema = z.object({
   answer: z
@@ -26,6 +29,13 @@ async function getEmbedings(texts: string[]): Promise<number[][]> {
 
   return response.data.map((item) => item.embedding);
 }
+
+// async function testRun() {
+//   const data = await getEmbedings(["bla bla blaaaa"]);
+//   console.log(data);
+// }
+//
+// testRun().catch(error);
 
 function subtractMean(vec: number[], mean: number[]): number[] {
   return vec.map((val, i) => val - mean[i]);
@@ -64,7 +74,7 @@ export async function POST(req: Request) {
     const rawNoteVectors = await getEmbedings(notes.map((n) => n.text));
     const [rawQueryVectors] = await getEmbedings([question]);
 
-    //Mean-center vector to prevent cone collaps
+    // mean-center vectors to prevent cone collapse
     const dims = rawNoteVectors[0].length;
     const meanVector = Array.from(
       { length: dims },
@@ -78,11 +88,12 @@ export async function POST(req: Request) {
     );
     const centeredQuery = subtractMean(rawQueryVectors, meanVector);
 
-    //Rank all notes based on cosign similarity
+    //Rank all notes based on cosignSimilarity
+
     const rankedNotes = notes
-      .map((note, id) => ({
-        ...notes,
-        score: cosignSimilarity(centeredQuery, centeredNotes[id]),
+      .map((note, idx) => ({
+        ...note,
+        score: cosignSimilarity(centeredQuery, centeredNotes[idx]),
       }))
       .sort((a, b) => b.score - a.score);
 
@@ -114,13 +125,8 @@ export async function POST(req: Request) {
     });
   } catch (err: unknown) {
     const message =
-      err instanceof Error ? err.message : "Failed to run Rag assistance";
+      err instanceof Error ? err.message : "Failed to run Rag assistent";
 
-    return NextResponse.json(
-      {
-        error: message,
-      },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
