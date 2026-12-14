@@ -1,4 +1,3 @@
-import { error, log } from "console";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod.mjs";
@@ -8,8 +7,6 @@ const client = new OpenAI({
   baseURL: "https://openrouter.ai/api/v1",
   apiKey: process.env.OPENROUTER_API_KEY,
 });
-
-console.log(process.env.OPENROUTER_API_KEY);
 
 const RagAnswerSchema = z.object({
   answer: z
@@ -48,13 +45,12 @@ function cosignSimilarity(vecA: number[], vecB: number[]): number {
 
   for (let i = 0; i < vecA.length; i++) {
     dotProduct += vecA[i] * vecB[i];
-    normA = vecA[i] * vecA[i];
-    normB = vecB[i] * vecB[i];
+    normA += vecA[i] * vecA[i];
+    normB += vecB[i] * vecB[i];
   }
 
   return (dotProduct / Math.sqrt(normA)) * Math.sqrt(normB);
 }
-
 export async function POST(req: Request) {
   try {
     const { question, notes } = (await req.json()) as {
